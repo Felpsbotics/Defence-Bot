@@ -5,6 +5,8 @@
 package frc.robot;
 
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj.RobotState;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Constants.OperatorConstants;
@@ -48,16 +50,28 @@ public class RobotContainer {
    * joysticks}.
    */
   private void configureBindings() {
+    // SysId is only available in enabled Test mode. Hold Back plus one button.
+    Trigger sysIdMode = new Trigger(() -> RobotState.isTest() && RobotState.isEnabled());
+    Trigger sysIdHeld = m_driverController.back().and(sysIdMode);
+    sysIdHeld.and(m_driverController.a())
+        .whileTrue(drive.sysIdQuasistatic(SysIdRoutine.Direction.kForward));
+    sysIdHeld.and(m_driverController.b())
+        .whileTrue(drive.sysIdQuasistatic(SysIdRoutine.Direction.kReverse));
+    sysIdHeld.and(m_driverController.x())
+        .whileTrue(drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
+    sysIdHeld.and(m_driverController.y())
+        .whileTrue(drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
     // Schedule `ExampleCommand` when `exampleCondition` changes to `true`
     new Trigger(m_exampleSubsystem::exampleCondition)
         .onTrue(new ExampleCommand(m_exampleSubsystem));
       
-    m_driverController.start().onTrue(drive.runOnce(drive::resetGyro).ignoringDisable(true)
+    m_driverController.start().and(() -> !RobotState.isTest()).onTrue(drive.runOnce(drive::resetGyro).ignoringDisable(true)
 );
 
     // Schedule `exampleMethodCommand` when the Xbox controller's B button is pressed,
     // cancelling on release.
-    m_driverController.b().whileTrue(m_exampleSubsystem.exampleMethodCommand());
+    m_driverController.b().and(() -> !RobotState.isTest())
+        .whileTrue(m_exampleSubsystem.exampleMethodCommand());
   }
 
   /**

@@ -1,5 +1,10 @@
 package frc.robot.subsystems.Drive;
 
+import static edu.wpi.first.units.Units.Meters;
+import static edu.wpi.first.units.Units.MetersPerSecond;
+import static edu.wpi.first.units.Units.Seconds;
+import static edu.wpi.first.units.Units.Volts;
+
 import com.ctre.phoenix6.hardware.Pigeon2;
 
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -9,6 +14,11 @@ import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.networktables.NetworkTableEntry;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import edu.wpi.first.wpilibj.Timer;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
+import edu.wpi.first.wpilibj.sysid.SysIdRoutineLog;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 public class DriveSubsystem extends SubsystemBase{
@@ -19,6 +29,18 @@ public class DriveSubsystem extends SubsystemBase{
   private final SwerveModule backRight = new SwerveModule(DriveConstants.BR_DRIVE_ID, DriveConstants.BR_STEER_ID, DriveConstants.BR_ENCODER_ID);
   private final SwerveModule [] modules = {frontLeft, frontRight, backLeft, backRight};
   private final Pigeon2 gyro = new Pigeon2(DriveConstants.PIGEON2_ID, "rio");
+
+  private boolean characterizationActive;
+  private boolean characterizationFault;
+  private boolean characterizationAligned;
+  private final Timer alignmentTimer = new Timer();
+
+  // Initial tests: 0.5 V/s ramp, 3 V step, at most 4 seconds of test motion.
+  private final SysIdRoutine sysId = new SysIdRoutine(
+      new SysIdRoutine.Config(Volts.of(0.5).per(Seconds), Volts.of(3), Seconds.of(4)),
+      new SysIdRoutine.Mechanism(
+          voltage -> applyCharacterizationVoltage(voltage.in(Volts)),
+          this::logCharacterization, this, "swerve-drive"));
   
   //TODO: delete these after finish tuning PID
   private final NetworkTableEntry driveP = NetworkTableInstance.getDefault().getTable("Tuning").getEntry("driveP");
@@ -53,9 +75,11 @@ public class DriveSubsystem extends SubsystemBase{
     DriveConstants.MAX_TURN_RAD_PER_SECOND = maxRadPerSec.getDouble(7);
 
     //update PID periodically for tuning
+    if (!characterizationActive) {
     for (SwerveModule module : modules){
       module.applyDrivePID(driveP.getDouble(SwerveModule.DRIVE_KP), driveI.getDouble(SwerveModule.DRIVE_KI), driveD.getDouble(SwerveModule.DRIVE_KD));
       module.applySteerPID(steerP.getDouble(SwerveModule.STEER_KP), steerI.getDouble(SwerveModule.STEER_KI), steerD.getDouble(SwerveModule.STEER_KD));
+    }
     }
 
       //get yaw angle from gyro (as a status signal)
@@ -98,6 +122,123 @@ public class DriveSubsystem extends SubsystemBase{
 
   public void resetGyro(){
     gyro.setYaw(0.0);
+  }
+
+  private void setCharacterizationStatus(String status) {
+    SmartDashboard.putString("Drive/SysIdStatus", status);
+  }
+
+  private void failCharacterization(String reason) {
+    characterizationFault = true;
+    stop();
+    setCharacterizationStatus(reason);
+  }
+
+  private void alignForCharacterization() {
+    for (SwerveModule module : modules) {
+      if (!module.characterizationSensorsHealthy()) {
+        failCharacterization("Aborted: invalid sensor signal");
+        return;
+      }
+    }
+    boolean allAligned = true;
+    for (SwerveModule module : modules) {
+      // Evaluate every module, even if an earlier module is not ready.
+      if (!module.runCharacterization(0.0)) {
+        allAligned = false;
+      }
+    }
+    if (!allAligned) {
+      alignmentTimer.stop();
+      alignmentTimer.reset();
+    } else {
+      alignmentTimer.start();
+    }
+    characterizationAligned = allAligned && alignmentTimer.hasElapsed(0.25);
+  }
+
+  private void applyCharacterizationVoltage(double volts) {
+    if (characterizationFault) {
+      stop();
+      return;
+    }
+    for (SwerveModule module : modules) {
+      if (!module.isCharacterizationAligned()) {
+        failCharacterization("Aborted: alignment or sensor lost");
+        return;
+      }
+    }
+    for (SwerveModule module : modules) {
+      if (!module.runCharacterization(volts)) {
+        failCharacterization("Aborted: alignment or sensor lost");
+        return;
+      }
+    }
+  }
+
+  private void logCharacterization(SysIdRoutineLog log) {
+    if (characterizationFault) {
+      return;
+    }
+    for (int i = 0; i < modules.length; i++) {
+      SwerveModule module = modules[i];
+      if (!module.characterizationSensorsHealthy()) {
+        failCharacterization("Aborted: invalid log measurement");
+        return;
+      }
+      log.motor(DriveConstants.moduleNames[i])
+          .voltage(Volts.of(module.getCurrentDriveVoltage()))
+          .linearPosition(Meters.of(module.getDrivePositionMeters()))
+          .linearVelocity(MetersPerSecond.of(module.getDriveVelocityMetersPerSecond()));
+    }
+  }
+
+  private Command prepareCharacterization(Command test) {
+    return runOnce(() -> {
+      stop();
+      characterizationActive = true;
+      characterizationFault = false;
+      characterizationAligned = false;
+      alignmentTimer.stop();
+      alignmentTimer.reset();
+      setCharacterizationStatus("Aligning");
+    }).andThen(
+        run(this::alignForCharacterization)
+            .until(() -> characterizationAligned || characterizationFault)
+            .withTimeout(3.0),
+        Commands.either(
+            runOnce(() -> setCharacterizationStatus("Running"))
+                .andThen(test.until(() -> characterizationFault)),
+            runOnce(() -> {
+              if (!characterizationFault) {
+                failCharacterization("Aborted: alignment timeout");
+              }
+            }),
+            () -> characterizationAligned && !characterizationFault),
+        runOnce(() -> {
+          stop();
+          if (!characterizationFault) {
+            setCharacterizationStatus("Complete: release buttons");
+          }
+        }),
+        // Retain the drivetrain until the held buttons are released.
+        run(this::stop))
+        .finallyDo(interrupted -> {
+          stop();
+          alignmentTimer.stop();
+          characterizationActive = false;
+          if (!characterizationFault) {
+            setCharacterizationStatus("Stopped");
+          }
+        });
+  }
+
+  public Command sysIdQuasistatic(SysIdRoutine.Direction direction) {
+    return prepareCharacterization(sysId.quasistatic(direction));
+  }
+
+  public Command sysIdDynamic(SysIdRoutine.Direction direction) {
+    return prepareCharacterization(sysId.dynamic(direction));
   }
 
   public void stop(){

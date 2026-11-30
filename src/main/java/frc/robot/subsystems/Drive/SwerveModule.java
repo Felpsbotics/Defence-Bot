@@ -107,6 +107,54 @@ public class SwerveModule {
         setDesiredAngle(target.angle, angleSignal);
     }
 
+    public boolean runCharacterization(double volts) {
+    var angleSignal = steerEncoder.getAbsolutePosition();
+
+    if (!angleSignal.getStatus().isOK()) {
+        stop();
+        return false;
+    }
+
+    Rotation2d targetAngle = new Rotation2d(); // Forward: 0 degrees
+    Rotation2d currentAngle =
+        Rotation2d.fromRotations(angleSignal.getValueAsDouble());
+
+    // Steering PID stays active.
+    setDesiredAngle(targetAngle, angleSignal);
+
+    double errorRadians =
+        targetAngle.minus(currentAngle).getRadians();
+
+    if (Math.abs(errorRadians) > Math.toRadians(5.0)) {
+        driveMotor.stopMotor();
+        return false;
+    }
+
+    // Bypass drive PID for the voltage-response measurement.
+    driveMotor.setVoltage(volts);
+    return true;
+}
+
+    // Check all signals required by the characterization fit before applying voltage.
+    public boolean characterizationSensorsHealthy() {
+        var angle = steerEncoder.getAbsolutePosition();
+        var position = driveMotor.getRotorPosition();
+        var velocity = driveMotor.getRotorVelocity();
+        var voltage = driveMotor.getMotorVoltage();
+        return angle.getStatus().isOK() && position.getStatus().isOK()
+            && velocity.getStatus().isOK() && voltage.getStatus().isOK()
+            && Double.isFinite(angle.getValueAsDouble())
+            && Double.isFinite(position.getValueAsDouble())
+            && Double.isFinite(velocity.getValueAsDouble())
+            && Double.isFinite(voltage.getValueAsDouble());
+    }
+
+    public boolean isCharacterizationAligned() {
+        return characterizationSensorsHealthy()
+            && Math.abs(getAngle().minus(new Rotation2d()).getRadians())
+                <= Math.toRadians(5.0);
+    }
+
     public double getDrivePositionMeters(){
 
         double motorRotations = driveMotor.getRotorPosition().getValueAsDouble();

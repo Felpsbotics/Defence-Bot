@@ -33,7 +33,7 @@ public class DriveCommand extends Command{
     @Override
     public void execute(){
         //if is not enabled, cancel scheduling
-        if (!RobotState.isEnabled()){
+        if (!RobotState.isTeleop() || !RobotState.isEnabled()){
             drive.stop();
             return;
         }
@@ -42,6 +42,11 @@ public class DriveCommand extends Command{
         double fwd = MathUtil.applyDeadband(forwardInput.getAsDouble(), Constants.OperatorConstants.controllerDeadZone);
         double left = MathUtil.applyDeadband(leftInput.getAsDouble(), Constants.OperatorConstants.controllerDeadZone);
         double turn = MathUtil.applyDeadband(turnInput.getAsDouble(), Constants.OperatorConstants.controllerDeadZone);
+
+        if (fwd == 0.0 && left == 0.0 && turn == 0.0) {
+            drive.stop();
+            return;
+        }
 
         drive.drive(fwd * DriveConstants.MAX_SPEED_METERS_PER_SECOND, left * DriveConstants.MAX_SPEED_METERS_PER_SECOND, turn * DriveConstants.MAX_TURN_RAD_PER_SECOND);
     }
