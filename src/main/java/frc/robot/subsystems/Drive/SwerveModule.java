@@ -13,6 +13,7 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 
 public class SwerveModule {
+    public static final double CHARACTERIZATION_ALIGNMENT_TOLERANCE_DEGREES = 6.0;
 
     //TODO: measure drive motor gear ratio
     private static final double DRIVE_GEAR_RATIO = 6.75;
@@ -21,8 +22,8 @@ public class SwerveModule {
     private static final double WHEEL_DIAMETER_METERS = 0.1016;
 
     //TODO: PID tuning
-    public static double DRIVE_KP = 1;
-    public static double STEER_KP = 1;
+    public static double DRIVE_KP = 0.5;
+    public static double STEER_KP = 0.5;
 
     public static double DRIVE_KI = 0;
     public static double STEER_KI = 0;
@@ -125,7 +126,7 @@ public class SwerveModule {
     double errorRadians =
         targetAngle.minus(currentAngle).getRadians();
 
-    if (Math.abs(errorRadians) > Math.toRadians(5.0)) {
+    if (Math.abs(errorRadians) > Math.toRadians(CHARACTERIZATION_ALIGNMENT_TOLERANCE_DEGREES)) {
         driveMotor.stopMotor();
         return false;
     }
@@ -137,22 +138,29 @@ public class SwerveModule {
 
     // Check all signals required by the characterization fit before applying voltage.
     public boolean characterizationSensorsHealthy() {
+        return characterizationSensorFault().isEmpty();
+    }
+
+    public String characterizationSensorFault() {
         var angle = steerEncoder.getAbsolutePosition();
         var position = driveMotor.getRotorPosition();
         var velocity = driveMotor.getRotorVelocity();
         var voltage = driveMotor.getMotorVoltage();
-        return angle.getStatus().isOK() && position.getStatus().isOK()
-            && velocity.getStatus().isOK() && voltage.getStatus().isOK()
-            && Double.isFinite(angle.getValueAsDouble())
-            && Double.isFinite(position.getValueAsDouble())
-            && Double.isFinite(velocity.getValueAsDouble())
-            && Double.isFinite(voltage.getValueAsDouble());
+        if (!angle.getStatus().isOK()) return "CANcoder angle: " + angle.getStatus();
+        if (!position.getStatus().isOK()) return "drive position: " + position.getStatus();
+        if (!velocity.getStatus().isOK()) return "drive velocity: " + velocity.getStatus();
+        if (!voltage.getStatus().isOK()) return "drive voltage: " + voltage.getStatus();
+        if (!Double.isFinite(angle.getValueAsDouble())) return "nonfinite CANcoder angle";
+        if (!Double.isFinite(position.getValueAsDouble())) return "nonfinite drive position";
+        if (!Double.isFinite(velocity.getValueAsDouble())) return "nonfinite drive velocity";
+        if (!Double.isFinite(voltage.getValueAsDouble())) return "nonfinite drive voltage";
+        return "";
     }
 
     public boolean isCharacterizationAligned() {
         return characterizationSensorsHealthy()
             && Math.abs(getAngle().minus(new Rotation2d()).getRadians())
-                <= Math.toRadians(5.0);
+                <= Math.toRadians(CHARACTERIZATION_ALIGNMENT_TOLERANCE_DEGREES);
     }
 
     public double getDrivePositionMeters(){

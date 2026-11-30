@@ -162,15 +162,31 @@ public class DriveSubsystem extends SubsystemBase{
       stop();
       return;
     }
-    for (SwerveModule module : modules) {
-      if (!module.isCharacterizationAligned()) {
-        failCharacterization("Aborted: alignment or sensor lost");
+    for (int i = 0; i < modules.length; i++) {
+      SwerveModule module = modules[i];
+      String sensorFault = module.characterizationSensorFault();
+      if (!sensorFault.isEmpty()) {
+        failCharacterization("Aborted: " + DriveConstants.moduleNames[i] + " " + sensorFault);
+        return;
+      }
+      double errorDegrees = module.getAngle().minus(new Rotation2d()).getDegrees();
+      SmartDashboard.putNumber("Drive/SysId/" + DriveConstants.moduleNames[i] + "/AngleErrorDeg", errorDegrees);
+      if (Math.abs(errorDegrees) > SwerveModule.CHARACTERIZATION_ALIGNMENT_TOLERANCE_DEGREES) {
+        failCharacterization(String.format("Aborted: %s angle error %.2f deg (limit %.1f)",
+            DriveConstants.moduleNames[i], errorDegrees,
+            SwerveModule.CHARACTERIZATION_ALIGNMENT_TOLERANCE_DEGREES));
         return;
       }
     }
-    for (SwerveModule module : modules) {
+    for (int i = 0; i < modules.length; i++) {
+      SwerveModule module = modules[i];
       if (!module.runCharacterization(volts)) {
-        failCharacterization("Aborted: alignment or sensor lost");
+        String sensorFault = module.characterizationSensorFault();
+        failCharacterization("Aborted: " + DriveConstants.moduleNames[i] + " "
+            + (sensorFault.isEmpty()
+                ? String.format("alignment changed during output; angle error %.2f deg",
+                    module.getAngle().minus(new Rotation2d()).getDegrees())
+                : sensorFault));
         return;
       }
     }
