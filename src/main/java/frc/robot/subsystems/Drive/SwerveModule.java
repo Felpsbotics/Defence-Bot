@@ -6,11 +6,11 @@ import com.ctre.phoenix6.hardware.TalonFX;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
+import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 
 public class SwerveModule {
 
@@ -29,6 +29,8 @@ public class SwerveModule {
 
     public static double DRIVE_KD = 0.01;
     public static double STEER_KD = 0.01;
+
+    private final SimpleMotorFeedforward driveFF;
     
     //TODO: voltage cap for PID tuning;
     private static final double MAX_DRIVE_VOLTS = 12;
@@ -42,10 +44,12 @@ public class SwerveModule {
     private final TalonFX steerMotor;
     private final CANcoder steerEncoder;
 
-    public SwerveModule(int driveMotorId, int steerMotorId, int encoderId){
+    public SwerveModule(int driveMotorId, int steerMotorId, int encoderId, double ks, double kv){
         driveMotor = new TalonFX(driveMotorId, "rio");
         steerMotor = new TalonFX(steerMotorId, "rio");
         steerEncoder = new CANcoder(encoderId, "rio");
+
+        driveFF = new SimpleMotorFeedforward(ks, kv);
 
         steerPID.enableContinuousInput(-Math.PI, Math.PI);
 
@@ -65,7 +69,10 @@ public class SwerveModule {
         //calculate current wheel speed in mps
         double currentSpeed = (rotorSignal.getValueAsDouble() / DRIVE_GEAR_RATIO) * Math.PI * WHEEL_DIAMETER_METERS;
 
-        double driveVolts = drivePID.calculate(currentSpeed, targetMetersPerSecond);
+        double feedforwardVolts = driveFF.calculate(targetMetersPerSecond);
+        double feedbackVolts = drivePID.calculate(currentSpeed, targetMetersPerSecond);
+
+        double driveVolts = feedforwardVolts + feedbackVolts;
 
         driveVolts = MathUtil.clamp(driveVolts, -MAX_DRIVE_VOLTS, MAX_DRIVE_VOLTS);
 
