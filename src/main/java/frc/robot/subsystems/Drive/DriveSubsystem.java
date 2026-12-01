@@ -13,10 +13,31 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 public class DriveSubsystem extends SubsystemBase{
 
-  private final SwerveModule frontLeft = new SwerveModule(DriveConstants.FL_DRIVE_ID, DriveConstants.FL_STEER_ID, DriveConstants.FL_ENCODER_ID);
-  private final SwerveModule frontRight = new SwerveModule(DriveConstants.FR_DRIVE_ID, DriveConstants.FR_STEER_ID, DriveConstants.FR_ENCODER_ID);
-  private final SwerveModule backLeft = new SwerveModule(DriveConstants.BL_DRIVE_ID, DriveConstants.BL_STEER_ID, DriveConstants.BL_ENCODER_ID);
-  private final SwerveModule backRight = new SwerveModule(DriveConstants.BR_DRIVE_ID, DriveConstants.BR_STEER_ID, DriveConstants.BR_ENCODER_ID);
+  private final SwerveModule frontLeft = new SwerveModule(
+    DriveConstants.FL_DRIVE_ID,
+    DriveConstants.FL_STEER_ID,
+    DriveConstants.FL_ENCODER_ID,
+    0.17052, 2.0505);
+
+  private final SwerveModule frontRight = new SwerveModule(
+    DriveConstants.FR_DRIVE_ID,
+    DriveConstants.FR_STEER_ID,
+    DriveConstants.FR_ENCODER_ID,
+    0.1386, 2.0671);
+
+  private final SwerveModule backLeft = new SwerveModule(
+    DriveConstants.BL_DRIVE_ID,
+    DriveConstants.BL_STEER_ID,
+    DriveConstants.BL_ENCODER_ID,
+    0.11046, 2.1478);
+
+// Temporary: borrowing BackLeft gains until BackRight is measured.
+  private final SwerveModule backRight = new SwerveModule(
+    DriveConstants.BR_DRIVE_ID,
+    DriveConstants.BR_STEER_ID,
+    DriveConstants.BR_ENCODER_ID,
+    0.11046, 2.1478);
+    
   private final SwerveModule [] modules = {frontLeft, frontRight, backLeft, backRight};
   private final Pigeon2 gyro = new Pigeon2(DriveConstants.PIGEON2_ID, "rio");
   
