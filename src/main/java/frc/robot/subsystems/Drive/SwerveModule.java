@@ -21,14 +21,14 @@ public class SwerveModule {
     private static final double WHEEL_DIAMETER_METERS = 0.1016;
 
     //TODO: PID tuning
-    public static double DRIVE_KP = 1;
-    public static double STEER_KP = 1;
+    public static double DRIVE_KP = 0.3;
+    public static double STEER_KP = 0.3;
 
     public static double DRIVE_KI = 0;
     public static double STEER_KI = 0;
 
     public static double DRIVE_KD = 0.01;
-    public static double STEER_KD = 0.01;
+    public static double STEER_KD = 0.005;
 
     private final SimpleMotorFeedforward driveFF;
     
