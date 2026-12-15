@@ -10,6 +10,7 @@ import edu.wpi.first.networktables.NetworkTableEntry;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.littletonrobotics.junction.Logger;
 
 public class DriveSubsystem extends SubsystemBase{
 
@@ -39,7 +40,8 @@ public class DriveSubsystem extends SubsystemBase{
     0.11046, 2.1478);
     
   private final SwerveModule [] modules = {frontLeft, frontRight, backLeft, backRight};
-  private final Pigeon2 gyro = new Pigeon2(DriveConstants.PIGEON2_ID, "rio");
+  private final GyroIO gyroIO;
+  private final GyroIOInputsAutoLogged gyroInputs = new GyroIOInputsAutoLogged();
   
   //TODO: delete these after finish tuning PID
   private final NetworkTableEntry driveP = NetworkTableInstance.getDefault().getTable("Tuning").getEntry("driveP");
@@ -52,7 +54,9 @@ public class DriveSubsystem extends SubsystemBase{
   private final NetworkTableEntry maxMetersPerSec = NetworkTableInstance.getDefault().getTable("Speeds").getEntry("maxMetersPerSec");
   private final NetworkTableEntry maxRadPerSec = NetworkTableInstance.getDefault().getTable("Speeds").getEntry("maxRadPerSec");
 
-  public DriveSubsystem() {
+  public DriveSubsystem(GyroIO gyroIO) {
+    this.gyroIO = gyroIO;
+
     driveP.setDefaultDouble(SwerveModule.DRIVE_KP);
     driveI.setDefaultDouble(SwerveModule.DRIVE_KI);
     driveD.setDefaultDouble(SwerveModule.DRIVE_KD);
@@ -79,20 +83,20 @@ public class DriveSubsystem extends SubsystemBase{
       module.applySteerPID(steerP.getDouble(SwerveModule.STEER_KP), steerI.getDouble(SwerveModule.STEER_KI), steerD.getDouble(SwerveModule.STEER_KD));
     }
 
-      //get yaw angle from gyro (as a status signal)
-      var yawSignal = gyro.getYaw();
+      //get and log yaw from inputs
+      gyroIO.updateInputs(gyroInputs);
+      Logger.processInputs("Drive/Gyro", gyroInputs);
 
-      SmartDashboard.putBoolean("Drive/GyroConnected", yawSignal.getStatus().isOK());
+      SmartDashboard.putBoolean("Drive/GyroConnected", gyroInputs.connected);
 
-      if (yawSignal.getStatus().isOK()){
-        SmartDashboard.putNumber("Drive/YawAngleDegs", yawSignal.getValueAsDouble());
+      if (gyroInputs.connected){
+        SmartDashboard.putNumber("Drive/YawAngleDegs", gyroInputs.yawPosition.getDegrees());
       }
   }
 
   public void drive(double forwardMetersPerSecond, double leftMetersPerSecond, double turnRadPerSecond){
 
-    var yawSignal = gyro.getYaw();
-    Rotation2d heading = Rotation2d.fromDegrees(yawSignal.getValueAsDouble());
+    Rotation2d heading = gyroInputs.yawPosition;
 
     //chassis speeds stores four values: fwd, left, turning and heading
     ChassisSpeeds robotSpeeds = ChassisSpeeds.fromFieldRelativeSpeeds(forwardMetersPerSecond, leftMetersPerSecond, turnRadPerSecond, heading);
@@ -100,6 +104,10 @@ public class DriveSubsystem extends SubsystemBase{
     //Calculates target speed for each module with applied speed
     SwerveModuleState [] targets = DriveConstants.kinematics.toSwerveModuleStates(robotSpeeds);
     SwerveDriveKinematics.desaturateWheelSpeeds(targets, DriveConstants.MAX_SPEED_METERS_PER_SECOND);
+
+    //Testing advkit logging
+    Logger.recordOutput("Drive/RequestedChassisSpeeds", robotSpeeds);
+    Logger.recordOutput("Drive/ModuleSetpoints", targets);
 
     frontLeft.setDesiredState(targets[0]);
     frontRight.setDesiredState(targets[1]);
@@ -118,7 +126,7 @@ public class DriveSubsystem extends SubsystemBase{
   }
 
   public void resetGyro(){
-    gyro.setYaw(0.0);
+    gyroIO.resetGyro();
   }
 
   public void stop(){
