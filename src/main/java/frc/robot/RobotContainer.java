@@ -12,8 +12,11 @@ import frc.robot.commands.Autos;
 import frc.robot.commands.ExampleCommand;
 import frc.robot.commands.Drive.DriveCommand;
 import frc.robot.subsystems.ExampleSubsystem;
+import frc.robot.subsystems.Drive.DriveConstants;
 import frc.robot.subsystems.Drive.DriveSubsystem;
 import frc.robot.subsystems.Drive.GyroIOPigeon2;
+import frc.robot.subsystems.Drive.ModuleIO;
+import frc.robot.subsystems.Drive.ModuleIOTalonFX;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -23,7 +26,9 @@ import frc.robot.subsystems.Drive.GyroIOPigeon2;
  */
 public class RobotContainer {
   // The robot's subsystems and commands are defined here...
-  private final DriveSubsystem drive = new DriveSubsystem(new GyroIOPigeon2());
+
+
+  private final DriveSubsystem drive;
   private final ExampleSubsystem m_exampleSubsystem = new ExampleSubsystem();
 
   // Replace with CommandPS4Controller or CommandJoystick if needed
@@ -32,6 +37,14 @@ public class RobotContainer {
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
   public RobotContainer() {
+
+      ModuleIO[] moduleIOs = new ModuleIO[DriveConstants.MODULES.length];
+
+      for (int i = 0; i < moduleIOs.length; i++) {
+        moduleIOs[i] = new ModuleIOTalonFX(DriveConstants.MODULES[i]);
+    }
+
+    drive = new DriveSubsystem(new GyroIOPigeon2(), moduleIOs);
     // Configure the trigger bindings
     configureBindings();
 

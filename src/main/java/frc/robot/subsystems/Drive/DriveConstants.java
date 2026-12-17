@@ -4,19 +4,29 @@ import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 
 public class DriveConstants {
-    //TODO: assgin IDs
-    public static final int FL_DRIVE_ID = 0;
-    public static final int FL_STEER_ID = 1;
-    public static final int FL_ENCODER_ID = 2;
-    public static final int FR_DRIVE_ID = 3;
-    public static final int FR_STEER_ID = 4;
-    public static final int FR_ENCODER_ID = 5;
-    public static final int BL_DRIVE_ID = 6;
-    public static final int BL_STEER_ID = 7;
-    public static final int BL_ENCODER_ID = 8;
-    public static final int BR_DRIVE_ID = 9;
-    public static final int BR_STEER_ID = 10;
-    public static final int BR_ENCODER_ID = 11;
+    public record ModuleConfig(
+      String name,
+      int driveID,
+      int steerID,
+      int encoderID,
+      double drivekp,
+      double driveki,
+      double drivekd,
+      double steerkp,
+      double steerki,
+      double steerkd,
+      double ks,
+      double kv
+    ) {
+    }
+
+    public static final ModuleConfig[] MODULES = {
+    new ModuleConfig("FrontLeft",  0, 1, 2, 0.3, 0, 0.01, 0.3, 0, 0.005,0.17052, 2.0505),
+    new ModuleConfig("FrontRight", 3, 4, 5, 0.3, 0, 0.01, 0.3, 0, 0.005,0.1386,  2.0671),
+    new ModuleConfig("BackLeft",   6, 7, 8, 0.3, 0, 0.01, 0.3, 0, 0.005,0.11046, 2.1478),
+    new ModuleConfig("BackRight", 9,10,11, 0.3, 0, 0.01, 0.3, 0, 0.005,0.11046, 2.1478)
+};
+    
     public static final int PIGEON2_ID = 12;
 
     public static final double WHEELBASE_METERS = 0.65;
@@ -24,6 +34,14 @@ public class DriveConstants {
 
     public static double MAX_SPEED_METERS_PER_SECOND = 4;
     public static double MAX_TURN_RAD_PER_SECOND = 7;
+
+    public static final double DRIVE_GEAR_RATIO = 6.75;
+    public static final double WHEEL_DIAMETER_METERS = 0.1016;
+    public static final double METER_PER_ROTOR_ROTATION = Math.PI * WHEEL_DIAMETER_METERS / DRIVE_GEAR_RATIO;
+
+    
+    public static final double MAX_DRIVE_VOLTS = 12;
+    public static final double MAX_STEER_VOLTS = 7;
 
     //module positions relative to the center
     public static final SwerveDriveKinematics kinematics =
@@ -41,7 +59,7 @@ public class DriveConstants {
           new Translation2d(
               -WHEELBASE_METERS / 2, -TRACKWIDTH_METERS / 2));
 
-  public static final String[] moduleNames = {
+  public static final String[] MODULE_NAMES = {
     "FrontLeft", "FrontRight", "BackLeft", "BackRight"
   };
 }
