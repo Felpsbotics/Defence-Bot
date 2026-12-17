@@ -12,7 +12,12 @@ import frc.robot.commands.Autos;
 import frc.robot.commands.ExampleCommand;
 import frc.robot.commands.Drive.DriveCommand;
 import frc.robot.subsystems.ExampleSubsystem;
+import frc.robot.subsystems.Drive.DriveConstants;
 import frc.robot.subsystems.Drive.DriveSubsystem;
+import frc.robot.subsystems.Drive.GyroIO;
+import frc.robot.subsystems.Drive.GyroIOPigeon2;
+import frc.robot.subsystems.Drive.ModuleIO;
+import frc.robot.subsystems.Drive.ModuleIOTalonFX;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -22,7 +27,8 @@ import frc.robot.subsystems.Drive.DriveSubsystem;
  */
 public class RobotContainer {
   // The robot's subsystems and commands are defined here...
-  private final DriveSubsystem drive = new DriveSubsystem();
+
+  private final DriveSubsystem drive;
   private final ExampleSubsystem m_exampleSubsystem = new ExampleSubsystem();
 
   // Replace with CommandPS4Controller or CommandJoystick if needed
@@ -30,7 +36,30 @@ public class RobotContainer {
       new CommandXboxController(OperatorConstants.kDriverControllerPort);
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
-  public RobotContainer() {
+  public RobotContainer(Robot.Mode mode) {
+
+      ModuleIO[] moduleIOs = new ModuleIO[DriveConstants.MODULES.length];
+
+      //deciding which io should be used to construct drive, depending on Robot.mode
+      drive = switch (mode){
+        case REAL ->{
+
+          for (int i = 0; i < moduleIOs.length; i++) {
+            moduleIOs[i] = new ModuleIOTalonFX(DriveConstants.MODULES[i]);
+          }
+
+          yield new DriveSubsystem(new GyroIOPigeon2(), moduleIOs);
+        }
+
+        case REPLAY, SIM ->{
+          for (int i = 0; i < moduleIOs.length; i++) {
+            moduleIOs[i] = new ModuleIO() {};
+          }
+
+          yield new DriveSubsystem(new GyroIO() {}, moduleIOs);
+        }
+      };
+
     // Configure the trigger bindings
     configureBindings();
 

@@ -4,16 +4,31 @@
 
 package frc.robot;
 
-import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
+
+import java.nio.file.Path;
+
+import org.littletonrobotics.junction.LogFileUtil;
+import org.littletonrobotics.junction.LoggedRobot;
+import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.networktables.NT4Publisher;
+import org.littletonrobotics.junction.wpilog.WPILOGReader;
+import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
 /**
  * The methods in this class are called automatically corresponding to each mode, as described in
  * the TimedRobot documentation. If you change the name of this class or the package after creating
  * this project, you must also update the Main.java file in the project.
  */
-public class Robot extends TimedRobot {
+public class Robot extends LoggedRobot {
+
+  public enum Mode{
+    REAL,
+    SIM,
+    REPLAY
+  }
+
   private Command m_autonomousCommand;
 
   private final RobotContainer m_robotContainer;
@@ -23,9 +38,42 @@ public class Robot extends TimedRobot {
    * initialization code.
    */
   public Robot() {
+    String replayPath = System.getenv("AKIT_LOG_PATH");
+
+    Mode mode;
+    
+    if(Robot.isReal()){
+      mode = Mode.REAL;
+    }else if(replayPath != null && !replayPath.isBlank()){
+      mode = Mode.REPLAY;
+    }else{
+      mode = Mode.SIM;
+    }
+
+    
+    Logger.recordMetadata("ProjectName", "Defence-Bot");
+    Logger.recordMetadata("Mode", mode.name());
+
+    if(mode == Mode.REPLAY){
+      setUseTiming(false);
+      String logPath = Path.of(replayPath).toAbsolutePath().toString();
+
+      Logger.setReplaySource(new WPILOGReader(logPath));
+
+      Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_replay")));
+
+    }else{
+
+      Logger.addDataReceiver(new WPILOGWriter(mode == Mode.REAL ? "/home/lvuser/logs" : "logs"));
+
+      Logger.addDataReceiver(new NT4Publisher());
+    }
+
+    Logger.start();
+    
     // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
     // autonomous chooser on the dashboard.
-    m_robotContainer = new RobotContainer();
+    m_robotContainer = new RobotContainer(mode);
   }
 
   /**
